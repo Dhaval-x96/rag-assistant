@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-add-fk-indexes
+      author: dhaval
+      comment: >
+        Postgres does not index foreign key columns by itself. Without these, deleting a repo
+        (daily cleanup) scans the child tables once per deleted row, and joins in search are slower.
+      changes:
+        - sql:
+            sql: >
+              CREATE INDEX IF NOT EXISTS idx_files_repo_id ON rag.files (repo_id);
+              CREATE INDEX IF NOT EXISTS idx_chunks_file_id ON rag.chunks (file_id);
+              CREATE INDEX IF NOT EXISTS idx_embedding_chunk_id ON rag.embedding (chunk_id);

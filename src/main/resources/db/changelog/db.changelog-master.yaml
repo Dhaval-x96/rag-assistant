@@ -18,3 +18,7 @@ databaseChangeLog:
   - include:
       file: changes/005-add-is-test-to-files.yaml
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/006-add-fk-indexes.yaml
+      relativeToChangelogFile: true

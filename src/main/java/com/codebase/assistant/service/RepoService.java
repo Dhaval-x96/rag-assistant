@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -30,12 +31,18 @@ public class RepoService {
     /** Long questions cost more Claude tokens; 1000 characters is plenty for a code question. */
     private static final int MAX_QUESTION_LENGTH = 1000;
 
+    /** Bigger repos take too long to clone and embed on the small public server. GitHub reports KB. */
+    private static final long MAX_REPO_SIZE_KB = 50 * 1024;
+
     private final RepoRepository repoRepository;
+    private final GithubClient githubClient;
     private final RestClient restClient;
 
 
-    public RepoService(RepoRepository repoRepository, @Value("${indexer.base-url}") String baseUrl) {
+    public RepoService(RepoRepository repoRepository, GithubClient githubClient,
+                       @Value("${indexer.base-url}") String baseUrl) {
         this.repoRepository = repoRepository;
+        this.githubClient = githubClient;
         this.restClient = RestClient.builder().baseUrl(baseUrl).build();
     }
 
@@ -44,6 +51,7 @@ public class RepoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "gitUrl must look like https://github.com/<owner>/<repo>");
         }
+        checkRepoSize(request.gitUrl());
         Repo repo = new Repo();
         repo.setGitUrl(request.gitUrl());
         repo.setRepoStatus(RepoStatus.QUEUED);
@@ -88,6 +96,27 @@ public class RepoService {
 
     public List<RepoResponse> getAllRepo() {
         return repoRepository.findAll().stream().map(this::buildRepoResponse).toList();
+    }
+
+    /** gitUrl is already checked by GITHUB_URL, so it is https://github.com/<owner>/<repo>[.git]. */
+    private void checkRepoSize(String gitUrl) {
+        String[] parts = gitUrl.substring("https://github.com/".length()).split("/");
+        String owner = parts[0];
+        String name = parts[1].endsWith(".git") ? parts[1].substring(0, parts[1].length() - 4) : parts[1];
+
+        OptionalLong sizeKb;
+        try {
+            sizeKb = githubClient.repoSizeKb(owner, name);
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "could not check repo size on GitHub, try again later");
+        }
+        if (sizeKb.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "repo not found or private on GitHub");
+        }
+        if (sizeKb.getAsLong() > MAX_REPO_SIZE_KB) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "repo is larger than 50 MB");
+        }
     }
 
     private Repo markFailed(Repo repo) {

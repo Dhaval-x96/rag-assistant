@@ -24,6 +24,13 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     liquibase-schema: public
 
+  # Send the ResponseStatusException reason (e.g. "repo is larger than 50 MB") in error bodies,
+  # so the UI can show it. The UI proxy hides 5xx bodies from visitors.
+  # Boot 4 name; the old server.error.include-message no longer works.
+  web:
+    error:
+      include-message: always
+
 # Python indexer service (../rag-indexer) that clones, chunks and embeds a repo.
 indexer:
   base-url: http://localhost:8000
