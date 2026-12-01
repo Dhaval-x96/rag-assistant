@@ -18,9 +18,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class RepoService {
+
+    /** Only public GitHub repos over https. Blocks file://, ssh and internal hosts reaching git clone. */
+    private static final Pattern GITHUB_URL =
+            Pattern.compile("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
+
+    /** Long questions cost more Claude tokens; 1000 characters is plenty for a code question. */
+    private static final int MAX_QUESTION_LENGTH = 1000;
 
     private final RepoRepository repoRepository;
     private final RestClient restClient;
@@ -32,6 +40,10 @@ public class RepoService {
     }
 
     public RepoResponse createRepo(CreateRepoRequest request) {
+        if (request.gitUrl() == null || !GITHUB_URL.matcher(request.gitUrl()).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "gitUrl must look like https://github.com/<owner>/<repo>");
+        }
         Repo repo = new Repo();
         repo.setGitUrl(request.gitUrl());
         repo.setRepoStatus(RepoStatus.QUEUED);
@@ -49,6 +61,11 @@ public class RepoService {
     }
 
     public AskResponse askResponses(UUID uuid, AskRequest request) {
+        String question = request.question();
+        if (question == null || question.isBlank() || question.length() > MAX_QUESTION_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "question must be 1 to " + MAX_QUESTION_LENGTH + " characters");
+        }
         Repo repo = repoRepository.findById(uuid).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Repo not found"));
 

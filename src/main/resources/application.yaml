@@ -27,3 +27,18 @@ spring:
 # Python indexer service (../rag-indexer) that clones, chunks and embeds a repo.
 indexer:
   base-url: http://localhost:8000
+
+# Security layer (package com.codebase.assistant.security). Secrets only from env vars / .env.
+app:
+  # Comma-separated keys, sent by clients in the X-API-Key header.
+  # Empty = every request gets 503 (fails closed).
+  api-keys: ${APP_API_KEYS:}
+  cors:
+    # Comma-separated browser origins, e.g. https://my-ui.vercel.app. Empty = no browser page allowed.
+    allowed-origins: ${APP_CORS_ORIGINS:}
+  # In-memory counters: they reset on restart. Day windows follow UTC midnight.
+  rate-limit:
+    requests-per-minute: 60   # per API key, all endpoints
+    asks-per-minute: 10       # per API key, POST /repos/{id}/ask
+    asks-per-day: 200         # all keys together, caps the Claude bill
+    index-runs-per-day: 20    # all keys together, POST /repos
