@@ -32,7 +32,7 @@ public class RepoService {
     private static final int MAX_QUESTION_LENGTH = 1000;
 
     /** Bigger repos take too long to clone and embed on the small public server. GitHub reports KB. */
-    private static final long MAX_REPO_SIZE_KB = 50 * 1024;
+    private static final long MAX_REPO_SIZE_KB = 500 * 1024;
 
     private final RepoRepository repoRepository;
     private final GithubClient githubClient;
@@ -115,7 +115,7 @@ public class RepoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "repo not found or private on GitHub");
         }
         if (sizeKb.getAsLong() > MAX_REPO_SIZE_KB) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "repo is larger than 50 MB");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "repo is larger than 500 MB");
         }
     }
 

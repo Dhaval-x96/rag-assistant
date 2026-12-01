@@ -31,19 +31,19 @@ class RepoServiceValidationTest {
     private final RepoService service = new RepoService(repoRepository, githubClient, "http://localhost:1");
 
     @Test
-    void rejectsRepoOver50Mb() {
-        when(githubClient.repoSizeKb("pallets", "itsdangerous")).thenReturn(OptionalLong.of(51201));
+    void rejectsRepoOver500Mb() {
+        when(githubClient.repoSizeKb("pallets", "itsdangerous")).thenReturn(OptionalLong.of(512001));
 
         assertThatThrownBy(() -> service.createRepo(new CreateRepoRequest(URL)))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("400")
-                .hasMessageContaining("larger than 50 MB");
+                .hasMessageContaining("larger than 500 MB");
         verifyNoInteractions(repoRepository);
     }
 
     @Test
-    void acceptsRepoAt50Mb() {
-        when(githubClient.repoSizeKb("pallets", "itsdangerous")).thenReturn(OptionalLong.of(51200));
+    void acceptsRepoAt500Mb() {
+        when(githubClient.repoSizeKb("pallets", "itsdangerous")).thenReturn(OptionalLong.of(512000));
         when(repoRepository.save(any(Repo.class))).thenAnswer(call -> call.getArgument(0));
 
         service.createRepo(new CreateRepoRequest(URL));
